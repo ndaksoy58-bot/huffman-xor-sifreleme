@@ -1,0 +1,594 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Huffman + XOR Şifreleme Aracı</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f8;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #222;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+      padding: 20px 24px 28px;
+    }
+    .subtitle {
+      text-align:center;
+      font-size:13px;
+      color:#4b5563;
+      margin-top:-4px;
+      margin-bottom:16px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .col {
+      flex: 1 1 300px;
+      min-width: 0;
+    }
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+      color: #333;
+    }
+    textarea, input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-family: inherit;
+      font-size: 14px;
+      resize: vertical;
+    }
+    textarea {
+      min-height: 70px;
+      max-height: 220px;
+    }
+    .btn-bar {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-start;
+      margin: 10px 0 20px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.2s;
+    }
+    button.primary {
+      background: #3b82f6;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(59,130,246,0.4);
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    button:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+    .small-note {
+      font-size: 12px;
+      color: #666;
+      margin-top: 2px;
+    }
+    .box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .box-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+    .code-table {
+      font-size: 13px;
+      font-family: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      margin-left: 4px;
+    }
+    .error {
+      color: #b91c1c;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .panel-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 6px;
+      color:#111827;
+    }
+    .panel {
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      padding: 10px 12px 12px;
+      background:#fdfdfd;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Huffman + XOR Tabanlı Şifreleme</h1>
+    <p class="subtitle">
+      Metni önce <strong>Huffman kodlama</strong> ile bit dizisine çevirir, ardından
+      <strong>XOR tabanlı simetrik anahtar</strong> ile şifreler ve çözer.
+    </p>
+
+    <!-- Ortak giriş alanları -->
+    <div class="row">
+      <div class="col">
+        <label for="plainText">Şifrelenecek Metin</label>
+        <textarea id="plainText" placeholder="Örnek: TÜBİTAK"></textarea>
+        <div class="small-note">
+          Metindeki her karakter Huffman ile kodlanır. Türkçe karakterler de desteklenir.
+        </div>
+      </div>
+      <div class="col">
+        <label for="keyInput">Anahtar Kelime (XOR için)</label>
+        <input id="keyInput" type="text" placeholder="Örnek: 2204">
+        <div class="small-note">
+          Anahtar kelimenin karakter kodları toplanıp 256 ile mod alınarak 8 bitlik XOR anahtarı üretilir.
+        </div>
+      </div>
+    </div>
+
+    <!-- Genel butonlar (Çöz butonu kaldırıldı) -->
+    <div class="btn-bar">
+      <button class="primary" id="encryptBtn">Şifrele</button>
+      <button class="secondary" id="clearBtn">Temizle</button>
+    </div>
+    <div id="errorBox" class="error"></div>
+
+    <!-- İki sütunlu panel -->
+    <div class="row">
+      <!-- Şifreleme paneli -->
+      <div class="col">
+        <div class="panel">
+          <div class="panel-title">Şifreleme Paneli</div>
+
+          <div class="box">
+            <div class="box-title">
+              1. Huffman Kod Tablosu
+              <span class="badge">Kodlama Katmanı</span>
+            </div>
+            <div id="huffmanTable" class="code-table">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              2. Metnin Huffman Bit Dizisi
+              <span class="badge">Değişken Uzunluklu</span>
+            </div>
+            <div id="huffmanBits">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              3. Huffman Ağacı (Şifreleme Anında)
+              <span class="badge">ROOT → Yapraklar</span>
+            </div>
+            <div id="huffmanTree" class="code-table">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              4. XOR Anahtarının Bit Gösterimi
+              <span class="badge">8 bit</span>
+            </div>
+            <div id="xorKeyBits">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              5. Genişletilmiş XOR Anahtarı (Şifreleme)
+              <span class="badge">Veri uzunluğuna uyarlanmış</span>
+            </div>
+            <div id="xorKeyExpanded">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              6. Nihai Şifreli Bit Dizisi (Huffman + XOR)
+              <span class="badge">Şifreleme Çıktısı</span>
+            </div>
+            <div id="cipherBits">(Henüz üretilmedi)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Çözme paneli -->
+      <div class="col">
+        <div class="panel">
+          <div class="panel-title">Şifre Çözme Paneli</div>
+
+          <label for="cipherInput">Şifre Çözme İçin Şifreli Bit Dizisi</label>
+          <div style="display:flex; gap:10px; align-items:stretch; margin-bottom:4px;">
+            <textarea
+              id="cipherInput"
+              style="flex:1;"
+              placeholder="Boş bırakırsanız son üretilen şifreli bit dizisi kullanılır."></textarea>
+            <button id="localDecryptBtn" class="primary" style="white-space:nowrap; height:50px;">
+              Çöz
+            </button>
+          </div>
+          <div class="small-note" style="margin-bottom:8px;">
+            Bu prototipte Huffman ağacı, aynı oturumda yapılan şifrelemeden alınır.
+            Gerçek bir senaryoda şifreyle birlikte Huffman kod tablosu da paylaşılmalıdır.
+          </div>
+
+          <div class="box">
+            <div class="box-title">
+              7. Çözmede Kullanılan Genişletilmiş XOR Anahtarı
+              <span class="badge">Deşifre</span>
+            </div>
+            <div id="xorKeyExpandedDec">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              8. XOR Sonrası Elde Edilen Huffman Bit Dizisi
+              <span class="badge">Deşifre Adımı</span>
+            </div>
+            <div id="restoredHuffmanBits">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              9. Çözülen Düz Metin
+              <span class="badge">Deşifre Sonucu</span>
+            </div>
+            <div id="decryptedText">(Henüz üretilmedi)</div>
+          </div>
+
+          <div class="box" style="margin-top:10px;">
+            <div class="box-title">
+              10. Huffman Ağacı (Çözme Sırasında Kullanılan)
+              <span class="badge">ROOT → Yapraklar</span>
+            </div>
+            <div id="huffmanTreeDec" class="code-table">(Henüz üretilmedi)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global durum
+    let lastTreeRoot = null;
+    let lastCodes = null;
+    let lastCipherBits = "";
+    let lastHuffmanBits = "";
+    let lastKeyBits = "";
+
+    // Frekans tablosu
+    function buildFrequencyMap(str) {
+      const freq = {};
+      for (const ch of str) {
+        freq[ch] = (freq[ch] || 0) + 1;
+      }
+      return freq;
+    }
+
+    // Huffman düğümü
+    function createNode(char, freq, left = null, right = null) {
+      return { char, freq, left, right };
+    }
+
+    // Huffman ağacı
+    function buildHuffmanTree(freqMap) {
+      let nodes = Object.entries(freqMap).map(([ch, f]) => createNode(ch, f));
+      if (nodes.length === 0) return null;
+      if (nodes.length === 1) {
+        const only = nodes[0];
+        return createNode(null, only.freq, only, null);
+      }
+      while (nodes.length > 1) {
+        nodes.sort((a, b) => a.freq - b.freq);
+        const left = nodes.shift();
+        const right = nodes.shift();
+        const parent = createNode(null, left.freq + right.freq, left, right);
+        nodes.push(parent);
+      }
+      return nodes[0];
+    }
+
+    // Kod tablosu
+    function buildCodes(node, prefix = "", map = {}) {
+      if (!node) return map;
+      if (node.char !== null) {
+        map[node.char] = prefix || "0"; // tek karakter durumu
+      } else {
+        buildCodes(node.left, prefix + "0", map);
+        buildCodes(node.right, prefix + "1", map);
+      }
+      return map;
+    }
+
+    // Huffman encode
+    function encodeHuffman(str, codes) {
+      let bits = "";
+      for (const ch of str) {
+        bits += codes[ch];
+      }
+      return bits;
+    }
+
+    // Key kelimesinden 8 bitlik XOR anahtarı (sum(ASCII) mod 256)
+    function deriveKeyBitsFromString(keyStr) {
+      let sum = 0;
+      for (const ch of keyStr) {
+        sum += ch.charCodeAt(0);
+      }
+      const keyByte = sum % 256;
+      return keyByte.toString(2).padStart(8, "0");
+    }
+
+    // Key bitlerini hedef uzunluğa kadar tekrar et
+    function expandKeyBits(keyBits, targetLength) {
+      let out = "";
+      for (let i = 0; i < targetLength; i++) {
+        out += keyBits[i % keyBits.length];
+      }
+      return out;
+    }
+
+    // XOR
+    function xorBits(bits, keyBits) {
+      if (bits.length !== keyBits.length) {
+        throw new Error("Veri ve anahtar bit uzunlukları eşit olmalıdır.");
+      }
+      let out = "";
+      for (let i = 0; i < bits.length; i++) {
+        out += bits[i] === keyBits[i] ? "0" : "1";
+      }
+      return out;
+    }
+
+    // Huffman decode
+    function decodeHuffman(bits, root) {
+      if (!root) return "";
+      let result = "";
+      let node = root;
+      for (const bit of bits) {
+        node = bit === "0" ? node.left : node.right;
+        if (!node.left && !node.right) {
+          result += node.char;
+          node = root;
+        }
+      }
+      return result;
+    }
+
+    // Huffman ağacını root→yaprak listesi olarak metinsel göster
+    // Huffman ağacını ASCII ağaç (ROOT → dallar) formatında göster
+function formatHuffmanTree(root) {
+  if (!root) return "(Ağaç yok)";
+
+  const lines = [];
+
+  // Önce sadece kökü yaz
+  lines.push(`ROOT [f=${root.freq}]`);
+
+  // Kökün çocuklarını dallarla yazan yardımcı fonksiyon
+  function walk(node, code, indent, isLast) {
+    if (!node) return;
+
+    const branch = isLast ? "└── " : "├── ";
+
+    let label;
+    if (node.char !== null) {
+      // Yaprak düğüm
+      label = `${code}: '${node.char}' [f=${node.freq}]`;
+    } else {
+      // İç düğüm
+      label = `${code}: iç düğüm [f=${node.freq}]`;
+    }
+
+    // Satırı ekle
+    lines.push(indent + branch + label);
+
+    // Çocuklar varsa devam et
+    if (node.left || node.right) {
+      const childIndent = indent + (isLast ? "    " : "│   ");
+
+      if (node.left) {
+        const leftIsLast = !node.right; // sağ çocuk yoksa sol son çocuk
+        walk(node.left, code + "0", childIndent, leftIsLast);
+      }
+      if (node.right) {
+        walk(node.right, code + "1", childIndent, true);
+      }
+    }
+  }
+
+  // Kökün sol ve sağ çocuğunu 0 ve 1 dallarıyla başlat
+  if (root.left) {
+    const leftIsLast = !root.right;
+    walk(root.left, "0", "", leftIsLast);
+  }
+  if (root.right) {
+    walk(root.right, "1", "", true);
+  }
+
+  return lines.join("\n");
+}
+
+
+    // Yardımcı
+    function setText(id, text) {
+      document.getElementById(id).textContent = text || "(Henüz üretilmedi)";
+    }
+    function setError(msg) {
+      document.getElementById("errorBox").textContent = msg || "";
+    }
+
+    // Şifrele
+    document.getElementById("encryptBtn").addEventListener("click", () => {
+      setError("");
+      const plainText = document.getElementById("plainText").value;
+      const keyStr = document.getElementById("keyInput").value;
+
+      if (!plainText) {
+        setError("Lütfen şifrelenecek metni giriniz.");
+        return;
+      }
+      if (!keyStr) {
+        setError("Lütfen bir anahtar kelime giriniz.");
+        return;
+      }
+
+      const freq = buildFrequencyMap(plainText);
+      const treeRoot = buildHuffmanTree(freq);
+      const codes = buildCodes(treeRoot);
+
+      const huffmanBits = encodeHuffman(plainText, codes);
+
+      const keyBits = deriveKeyBitsFromString(keyStr);
+      const keyExpanded = expandKeyBits(keyBits, huffmanBits.length);
+
+      const cipherBits = xorBits(huffmanBits, keyExpanded);
+
+      // global durum
+      lastTreeRoot = treeRoot;
+      lastCodes = codes;
+      lastCipherBits = cipherBits;
+      lastHuffmanBits = huffmanBits;
+      lastKeyBits = keyBits;
+
+      const tableLines = Object.entries(codes)
+        .sort((a, b) => a[0].localeCompare(b[0], "tr"))
+        .map(([ch, code]) => `'${ch}'  →  ${code}`);
+      setText("huffmanTable", tableLines.join("\n"));
+
+      const treeText = formatHuffmanTree(treeRoot);
+      setText("huffmanTree", treeText);
+      setText("huffmanTreeDec", treeText); // çözme panelinde de aynı ağacı göster
+
+      setText("huffmanBits", huffmanBits);
+      setText("xorKeyBits", keyBits + "  (sum(ASCII) mod 256)");
+      setText("xorKeyExpanded", keyExpanded);
+      setText("cipherBits", cipherBits);
+
+      // deşifre panelini sıfırla
+      setText("xorKeyExpandedDec", "");
+      setText("restoredHuffmanBits", "");
+      setText("decryptedText", "");
+    });
+
+    // Çöz butonu (yalnızca yan buton)
+    document.getElementById("localDecryptBtn").addEventListener("click", () => {
+      runDecrypt();
+    });
+
+    // Deşifre fonksiyonu
+    function runDecrypt() {
+      setError("");
+      if (!lastTreeRoot) {
+        setError("Önce aynı metin için bir kez şifreleme yapmalısınız ki Huffman ağacı oluşsun.");
+        return;
+      }
+
+      const keyStr = document.getElementById("keyInput").value;
+      if (!keyStr) {
+        setError("Çözme için anahtar kelimeyi giriniz.");
+        return;
+      }
+
+      const cipherInput = document.getElementById("cipherInput").value.trim();
+      const cipherBitsToUse = cipherInput || lastCipherBits;
+      if (!cipherBitsToUse) {
+        setError("Şifreli bit dizisi bulunamadı. Önce şifreleme yapın veya şifreli diziyi girin.");
+        return;
+      }
+
+      const keyBitsCheck = deriveKeyBitsFromString(keyStr);
+
+      if (lastKeyBits && keyBitsCheck !== lastKeyBits) {
+        setError("Uyarı: Girilen anahtar kelime, son şifrelemede kullanılan anahtarla aynı değil. Çözülen metin geçersiz olabilir.");
+      }
+
+      const keyExpandedDec = expandKeyBits(keyBitsCheck, cipherBitsToUse.length);
+      let restoredHuffmanBits;
+      try {
+        restoredHuffmanBits = xorBits(cipherBitsToUse, keyExpandedDec);
+      } catch (e) {
+        setError("XOR işleminde bir hata oluştu: " + e.message);
+        return;
+      }
+
+      const plain = decodeHuffman(restoredHuffmanBits, lastTreeRoot);
+
+      setText("xorKeyExpandedDec", keyExpandedDec);
+      setText("restoredHuffmanBits", restoredHuffmanBits);
+      setText("decryptedText", plain || "(Çözülen metin boş veya geçersiz olabilir)");
+
+      const treeText = formatHuffmanTree(lastTreeRoot);
+      setText("huffmanTreeDec", treeText);
+      setText("huffmanTree", treeText);
+    }
+
+    // Temizle
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      setError("");
+      document.getElementById("plainText").value = "";
+      document.getElementById("keyInput").value = "";
+      document.getElementById("cipherInput").value = "";
+
+      setText("huffmanTable", "");
+      setText("huffmanBits", "");
+      setText("huffmanTree", "");
+      setText("xorKeyBits", "");
+      setText("xorKeyExpanded", "");
+      setText("cipherBits", "");
+      setText("xorKeyExpandedDec", "");
+      setText("restoredHuffmanBits", "");
+      setText("decryptedText", "");
+      setText("huffmanTreeDec", "");
+
+      lastTreeRoot = null;
+      lastCodes = null;
+      lastCipherBits = "";
+      lastHuffmanBits = "";
+      lastKeyBits = "";
+    });
+  </script>
+</body>
+</html>
